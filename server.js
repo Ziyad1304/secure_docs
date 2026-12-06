@@ -133,4 +133,6 @@ app.get('/api/docs/:id/audit', auth, (req,res)=>{
   res.json(db.prepare(`SELECT * FROM audit WHERE doc_id=? ORDER BY id`).all(doc.id));
 });
 
-app.listen(3000, ()=>console.log('Running 3000'));
+// ===== FIXED FOR RENDER: Use Render's PORT =====
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, ()=>console.log('Running on ' + PORT));
