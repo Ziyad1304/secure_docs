@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Secure Docs</title><style>body{font-family:Arial;max-width:800px;margin:20px auto}input,textarea,select{width:100%;padding:8px;margin:5px 0}button{padding:8px 12px;margin:3px}.card{border:1px solid #ccc;padding:10px;margin:10px 0}</style></head><body>
+<h2>Secure Document Sharing - Private by Default</h2>
+<div id="auth"><input id="email" placeholder="email"><input id="pass" type="password" placeholder="password"><button onclick="signup()">Signup</button><button onclick="login()">Login</button></div>
+<div id="app" style="display:none"><p id="who"></p><button onclick="logout()">Logout</button>
+<h3>Create Doc</h3><input id="title" placeholder="Title"><textarea id="content" placeholder="Content"></textarea><button onclick="createDoc()">Create</button>
+<h3>Your Docs</h3><button onclick="load()">Refresh</button><div id="list"></div>
+<h3>Audit Trail</h3><input id="auditId" placeholder="Doc ID"><button onclick="showAudit()">Show Audit</button><pre id="auditOut"></pre></div>
+<script>
+let token='';
+function h(){return {'Content-Type':'application/json','Authorization':'Bearer '+token}}
+async function signup(){let r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:pass.value})});let j=await r.json();if(j.token){token=j.token;show()}else alert(j.error)}
+async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:pass.value})});let j=await r.json();if(j.token){token=j.token;show()}else alert(j.error)}
+function show(){auth.style.display='none';app.style.display='block';who.innerText='Logged in as '+email.value;load()}
+function logout(){token='';auth.style.display='block';app.style.display='none'}
+async function createDoc(){let r=await fetch('/api/docs',{method:'POST',headers:h(),body:JSON.stringify({title:title.value,content:content.value})});alert('Created '+(await r.json()).id);load()}
+async function load(){let r=await fetch('/api/docs',{headers:h()});let d=await r.json();list.innerHTML=d.map(x=>`<div class="card"><b>${x.id} - ${x.title}</b><p>${(x.content||'').slice(0,100)}</p><button onclick="viewDoc(${x.id})">View</button><button onclick="dl(${x.id})">Download</button><button onclick="del(${x.id})">Delete</button><br><input id="sh-${x.id}" placeholder="share with email"><select id="pm-${x.id}"><option value="view">view</option><option value="download">download</option></select><button onclick="share(${x.id})">Share</button><button onclick="revokePrompt(${x.id})">Revoke by Share ID</button></div>`).join('')}
+async function viewDoc(id){let r=await fetch('/api/docs/'+id,{headers:h()});alert(JSON.stringify(await r.json()))}
+async function dl(id){let r=await fetch('/api/docs/'+id+'/download',{headers:h()});if(!r.ok){alert((await r.json()).error);return}let b=await r.blob();let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='doc-'+id+'.txt';a.click()}
+async function del(id){await fetch('/api/docs/'+id,{method:'DELETE',headers:h()});load()}
+async function share(id){let em=document.getElementById('sh-'+id).value;let pm=document.getElementById('pm-'+id).value;let r=await fetch('/api/docs/'+id+'/share',{method:'POST',headers:h(),body:JSON.stringify({email:em,permission:pm})});let j=await r.json();alert('Shared! Share ID='+j.share_id+' Link='+j.link+' - Save Share ID to revoke')}
+async function revokePrompt(id){let sid=prompt('Enter Share ID to revoke');if(!sid)return;let r=await fetch('/api/shares/'+sid+'/revoke',{method:'POST',headers:h()});let j=await r.json();if(r.ok){alert('Revoked')}else{alert(j.error)}}
+async function showAudit(){let r=await fetch('/api/docs/'+auditId.value+'/audit',{headers:h()});auditOut.innerText=JSON.stringify(await r.json(),null,2)}
+</script></body></html>
